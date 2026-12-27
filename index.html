@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>White elephant spinner</title>
+<meta name="claude:search" content="A Christmas-themed white elephant gift exchange spinner. The host enters the number of players, then each player taps a big wrapped gift to draw a random instruction such as trade left, trade right, everyone pass, or swap with anyone. It runs two rounds, before and after gifts are opened, with falling snow, a turn counter, a history of draws and an editable list of results. Similar to a Yankee swap or Dirty Santa party game picker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#b3122e;--deep:#0d3b2a;--pine:#155c40;--gold:#f6c453;--snow:#fff8ee;--ink:#fff8ee;--mute:#cfe5d8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#1d6e4d 0%,var(--deep) 55%,#062519 100%) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<style>
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+main{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.lights{width:100%;height:22px;display:flex;justify-content:space-between;padding:0 6px}
+.lights i{width:12px;height:18px;border-radius:50% 50% 45% 45%;animation:blink 1.6s infinite}
+.lights i:nth-child(4n+1){background:#ff3b4e;box-shadow:0 0 12px #ff3b4e}
+.lights i:nth-child(4n+2){background:#ffd34d;box-shadow:0 0 12px #ffd34d;animation-delay:.4s}
+.lights i:nth-child(4n+3){background:#4de38a;box-shadow:0 0 12px #4de38a;animation-delay:.8s}
+.lights i:nth-child(4n){background:#5bb8ff;box-shadow:0 0 12px #5bb8ff;animation-delay:1.2s}
+@keyframes blink{50%{opacity:.35}}
+h1{font-family:'Mountains of Christmas',cursive;font-size:clamp(40px,8vw,60px);line-height:1.05;margin:4px 0 0;color:var(--snow);text-shadow:0 3px 0 var(--red),0 6px 18px rgba(0,0,0,.5)}
+.rounds{display:flex;gap:8px;background:rgba(0,0,0,.25);padding:6px;border-radius:999px}
+.rounds button{border:0;border-radius:999px;padding:10px 18px;min-height:44px;background:transparent;color:var(--mute);font-weight:700}
+.rounds button[aria-pressed=true]{background:var(--red);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.meta{color:var(--mute);font-weight:700;margin:0}
+</style>
+<main>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>White Elephant Spinner</h1>
+
+<style>
+#setup{width:100%;max-width:520px;background:var(--snow);color:#1f2a24;border-radius:22px;padding:28px 20px 24px;box-shadow:0 10px 0 var(--red),0 18px 30px rgba(0,0,0,.4);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:14px}
+#setup::before{content:"";position:absolute;inset:0 0 auto;height:12px;background:repeating-linear-gradient(-45deg,var(--red) 0 14px,#fff 14px 28px)}
+#setup h2{margin:6px 0 0;font-size:24px;font-weight:900}
+#setup p{margin:0;color:#4b5a51}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:56px;height:56px;border-radius:50%;border:0;background:var(--pine);color:#fff;font-size:30px;font-weight:900;line-height:1}
+#players{width:110px;text-align:center;font:900 44px Nunito,sans-serif;border:3px solid #d9cbb4;border-radius:16px;padding:4px;color:var(--red);background:#fff}
+#startBtn{font-size:20px;padding:14px 32px}
+#err{color:var(--red);font-weight:700;min-height:1.5em}
+[hidden]{display:none!important}
+#game{display:contents}
+</style>
+  <form id="setup" hidden>
+    <h2>How many players?</h2>
+    <p>Everyone grab a wrapped gift and sit in a circle.</p>
+    <div class="stepper">
+      <button type="button" id="minus" aria-label="Fewer players">−</button>
+      <input id="players" type="number" inputmode="numeric" min="2" max="60" value="8" aria-label="Number of players">
+      <button type="button" id="plus" aria-label="More players">+</button>
+    </div>
+    <p id="err"></p>
+    <button class="btn gold" id="startBtn" type="submit">Start the game</button>
+  </form>
+
+  <div id="game">
+  <div class="rounds" role="group" aria-label="Round">
+    <button id="r1" aria-pressed="true">Round 1 · Wrapped</button>
+    <button id="r2" aria-pressed="false">Round 2 · Opened</button>
+  </div>
+  <p class="meta" id="turnLabel">Turn 1 — tap the gift!</p>
+  <div class="progress" aria-hidden="true"><i id="bar" style="width:0"></i></div>
+
+<style>
+.stage{position:relative;width:min(300px,72vw);aspect-ratio:1;border:0;background:none;padding:0}
+.gift{width:100%;height:100%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45));transition:transform .2s}
+.stage:hover .gift{transform:translateY(-4px) rotate(-2deg)}
+.stage.shake .gift{animation:shake .18s infinite}
+@keyframes shake{0%{transform:rotate(-6deg) scale(1.02)}50%{transform:rotate(6deg) scale(.98)}100%{transform:rotate(-6deg)}}
+.stage .tap{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--gold);color:#4a1a00;font-weight:900;padding:6px 16px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 0 #b9862a}
+.card{width:100%;max-width:560px;min-height:150px;background:var(--snow);color:#1f2a24;border-radius:22px;padding:22px 20px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;box-shadow:0 10px 0 var(--red),0 18px 30px rgba(0,0,0,.4);position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:12px;background:repeating-linear-gradient(-45deg,var(--red) 0 14px,#fff 14px 28px)}
+.card small{font-weight:900;color:var(--red);letter-spacing:.02em}
+#result{font-size:clamp(24px,5.5vw,36px);font-weight:900;line-height:1.15;margin:0}
+#result.rolling{color:#7a8a80}
+#result.pop{animation:pop .5s}
+@keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+#hint{margin:0;color:#4b5a51;font-size:15px}
+.stage:disabled{cursor:default;opacity:.55}
+.stage:disabled .tap{background:#d9cbb4;box-shadow:0 4px 0 #a89878;color:#4b3a20}
+.progress{width:min(420px,90%);height:10px;background:rgba(0,0,0,.3);border-radius:999px;overflow:hidden}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ffe9a8);border-radius:999px;transition:width .4s}
+#next.pulse{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 4px 0 #b9862a,0 0 24px var(--gold)}}
+</style>
+  <button class="stage" id="spin" aria-label="Spin for a result">
+    <svg class="gift" viewBox="0 0 200 200" aria-hidden="true">
+      <rect x="22" y="78" width="156" height="110" rx="10" fill="#c8102e"/>
+      <rect x="22" y="78" width="156" height="110" rx="10" fill="url(#dots)"/>
+      <rect x="12" y="56" width="176" height="34" rx="8" fill="#e0233f"/>
+      <rect x="88" y="56" width="24" height="132" fill="#f6c453"/>
+      <rect x="12" y="66" width="176" height="0" fill="#f6c453"/>
+      <path d="M100 56 C70 10 30 30 58 52 C70 60 90 58 100 56Z" fill="#f6c453" stroke="#c99526" stroke-width="3"/>
+      <path d="M100 56 C130 10 170 30 142 52 C130 60 110 58 100 56Z" fill="#f6c453" stroke="#c99526" stroke-width="3"/>
+      <circle cx="100" cy="55" r="11" fill="#ffd977" stroke="#c99526" stroke-width="3"/>
+      <defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="3" fill="#ffffff" opacity=".25"/><path d="M16 14l2 4-4-2 4-2-2 4z" fill="#fff" opacity=".2"/></pattern></defs>
+    </svg>
+    <span class="tap">Tap to spin</span>
+  </button>
+
+  <div class="card" aria-live="polite">
+    <small id="who">Your fate is wrapped…</small>
+    <p id="result">Ready when you are!</p>
+    <p id="hint">Pass the phone to the next person after each spin.</p>
+  </div>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn{border:0;border-radius:14px;padding:12px 18px;min-height:44px;font-weight:900;background:rgba(255,255,255,.12);color:var(--snow)}
+.btn:hover{background:rgba(255,255,255,.2)}
+.btn.gold{background:var(--gold);color:#4a1a00;box-shadow:0 4px 0 #b9862a}
+.panel{width:100%;background:rgba(0,0,0,.28);border-radius:18px;padding:16px;text-align:start}
+.panel h2{font-size:20px;margin:0 0 8px;font-weight:900}
+#history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}
+#history li{display:flex;gap:10px;background:rgba(255,255,255,.07);border-radius:10px;padding:8px 12px}
+#history b{color:var(--gold);flex:none;width:5.5em}
+.empty{color:var(--mute)}
+#opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px;margin:8px 0}
+#opts label{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.07);border-radius:10px;padding:8px 10px;min-height:44px}
+#opts input{width:20px;height:20px;accent-color:var(--red);flex:none}
+#opts .tag{margin-inline-start:auto;font-size:13px;color:var(--mute);flex:none}
+#opts .x{margin-inline-start:auto;border:0;background:none;color:var(--mute);font-size:20px;width:32px;height:32px}
+.add{display:flex;gap:8px;flex-wrap:wrap}
+.add input{flex:1 1 200px;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:0;min-height:44px}
+details summary{cursor:pointer;font-weight:900;font-size:20px;min-height:44px;display:flex;align-items:center}
+.note{color:var(--mute);font-size:14px;margin:4px 0 0}
+</style>
+  <div class="row">
+    <button class="btn gold" id="next">Next round</button>
+    <button class="btn" id="undo">Undo last spin</button>
+    <button class="btn" id="reset">New game</button>
+    <button class="btn" id="changeN">Change players</button>
+    <button class="btn" id="sound" aria-pressed="true">Sound: on</button>
+  </div>
+
+  <section class="panel">
+    <h2>What's happened so far</h2>
+    <ol id="history"></ol>
+  </section>
+
+  <details class="panel">
+    <summary>Edit the results</summary>
+    <p class="note">Untick anything you don't want. "R1" results only show up before gifts are opened, "R2" only after.</p>
+    <div id="opts"></div>
+    <form class="add" id="addForm">
+      <input id="newOpt" placeholder="Add your own result…" aria-label="New result" maxlength="80">
+      <button class="btn gold" type="submit">Add</button>
+    </form>
+  </details>
+  </div>
+</main>
+
+<div id="confetti" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden"></div>
+<style>
+.flake{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+
+<script>
+{
+const BASE=[
+ {t:"Trade with the person on your left",w:3},
+ {t:"Trade with the person on your right",w:3},
+ {t:"Everyone pass left!",w:2},
+ {t:"Everyone pass right!",w:2},
+ {t:"Swap with any person you choose",w:2},
+ {t:"Keep your gift — you're safe!",w:2},
+ {t:"Everyone pass two to the left!",w:1},
+ {t:"Everyone pass two to the right!",w:1},
+ {t:"Trade with the person across from you",w:1},
+ {t:"Pick two other people — they swap gifts",w:1},
+ {t:"Trade with whoever's wearing the most red",w:1},
+ {t:"Trade with the person whose birthday is closest to Christmas",w:1},
+ {t:"Spin again!",w:1},
+ {t:"Trade for the biggest gift in the room",w:1,r:1},
+ {t:"Trade for the smallest gift in the room",w:1,r:1},
+ {t:"Shake any gift, then decide: swap or keep",w:1,r:1},
+ {t:"Steal the gift you like most",w:2,r:2},
+ {t:"Show off your gift, then trade with the person on your left",w:1,r:2},
+ {t:"Trade with whoever looks happiest with their gift",w:1,r:2}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={round:1,turn:1,hist:[],off:[],custom:[],sound:true,last:'',players:0};
+const done=()=>S.players&&S.turn>S.players;
+let busy=false;
+
+function save(){try{localStorage.setItem('we-spin',JSON.stringify(S))}catch(e){}}
+function all(){return BASE.map((o,i)=>({...o,id:'b'+i})).concat(S.custom.map((t,i)=>({t,w:1,id:'c'+i,c:1})))}
+function pool(){return all().filter(o=>!S.off.includes(o.id)&&(!o.r||o.r===S.round))}
+
+function render(){
+  $('r1').setAttribute('aria-pressed',S.round===1);
+  $('r2').setAttribute('aria-pressed',S.round===2);
+  $('setup').hidden=!!S.players;$('game').hidden=!S.players;
+  const fin=done();
+  $('turnLabel').textContent=fin?(S.round===1?'Round 1 complete!':'Game over — Merry Christmas!'):`Round ${S.round} · Player ${S.turn} of ${S.players} — tap the gift!`;
+  $('bar').style.width=S.players?Math.min(100,(S.turn-1)/S.players*100)+'%':'0';
+  $('spin').disabled=!!fin;
+  $('spin').querySelector('.tap').textContent=fin?(S.round===1?'Open your gifts!':'All done!'):'Tap to spin';
+  $('next').textContent=S.round===1?'Open gifts → Start Round 2':'Play again from Round 1';
+  $('next').classList.toggle('pulse',!!fin);
+  $('sound').textContent='Sound: '+(S.sound?'on':'off');
+  $('sound').setAttribute('aria-pressed',S.sound);
+  const h=S.hist.slice().reverse();
+  $('history').innerHTML=h.length?h.map(x=>`<li><b>R${x.r} · #${x.n}</b><span>${esc(x.t)}</span></li>`).join(''):'<li class="empty">No spins yet. Merry Christmas!</li>';
+  $('opts').innerHTML=all().map(o=>`<label><input type="checkbox" data-id="${o.id}" ${S.off.includes(o.id)?'':'checked'}><span>${esc(o.t)}</span>${o.c?`<button type="button" class="x" data-del="${o.id}" aria-label="Remove">×</button>`:o.r?`<span class="tag">R${o.r}</span>`:''}</label>`).join('');
+  save();
+}
+
+function pick(){
+  const p=pool();if(!p.length)return null;
+  let cand=p.length>1?p.filter(o=>o.t!==S.last):p;
+  const tot=cand.reduce((a,o)=>a+o.w,0);let r=Math.random()*tot;
+  for(const o of cand){if((r-=o.w)<0)return o}
+  return cand[cand.length-1];
+}
+
+let ac;
+function tone(f,d,when=0,type='sine',v=.12){
+  if(!S.sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+function jingle(){[659,659,659,0,659,659,659,0,659,784,523,587,659].forEach((f,i)=>f&&tone(f,.22,i*.13,'triangle',.14))}
+
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const box=$('confetti'),cols=['#ff3b4e','#f6c453','#4de38a','#ffffff','#5bb8ff'];
+  for(let i=0;i<70;i++){const d=document.createElement('i');d.className='flake';
+    d.style.left=Math.random()*100+'vw';d.style.background=cols[i%cols.length];
+    d.style.animationDuration=(1.8+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.4+'s';
+    box.appendChild(d);setTimeout(()=>d.remove(),4000)}
+}
+
+function spin(){
+  if(busy||done())return;
+  const final=pick();
+  if(!final){$('result').textContent='No results switched on — open "Edit the results".';return}
+  busy=true;try{ac&&ac.resume()}catch(e){}
+  const res=$('result'),stage=$('spin'),p=pool();
+  stage.classList.add('shake');res.className='rolling';$('who').textContent='Shaking the gift…';
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let delay=55,elapsed=0,steps=0;
+  const tick=()=>{
+    res.textContent=p[Math.floor(Math.random()*p.length)].t;tone(880+(steps%3)*120,.05,0,'square',.04);
+    steps++;elapsed+=delay;delay*=1.09;
+    if(elapsed<2000&&!reduce)setTimeout(tick,delay);else land();
+  };
+  const land=()=>{
+    stage.classList.remove('shake');res.textContent=final.t;res.className='';void res.offsetWidth;res.className='pop';
+    $('who').textContent=`Round ${S.round} · Player ${S.turn} of ${S.players}`;
+    S.hist.push({r:S.round,n:S.turn,t:final.t});S.last=final.t;
+    if(final.t!=='Spin again!')S.turn++;
+    $('hint').textContent=final.t==='Spin again!'?'Lucky you — tap the gift one more time.':
+      done()?(S.round===1?'That was the last turn! Make the move, then everyone open your gifts and tap the gold button.':'That was the final turn! Make the move — whatever you\'re holding is yours to keep.'):
+      'Make the move, then pass to the next person.';
+    jingle();confetti();busy=false;render();
+  };
+  tick();
+}
+
+$('spin').addEventListener('click',spin);
+$('r1').addEventListener('click',()=>{if(S.round!==1){S.round=1;S.turn=1;render()}});
+$('r2').addEventListener('click',()=>{if(S.round!==2){S.round=2;S.turn=1;render()}});
+$('next').addEventListener('click',()=>{S.round=S.round===1?2:1;S.turn=1;S.last='';
+  $('who').textContent=S.round===2?'Rip that paper!':'Your fate is wrapped…';
+  $('result').textContent=S.round===2?'Everyone open your gifts now!':'Ready when you are!';
+  $('hint').textContent=S.round===2?'Then start Round 2 — first person taps the gift.':'Pass the phone to the next person after each spin.';render()});
+$('undo').addEventListener('click',()=>{const x=S.hist.pop();if(!x)return;S.round=x.r;S.turn=x.n;S.last=S.hist.length?S.hist[S.hist.length-1].t:'';
+  $('result').textContent='Last spin undone — spin again!';$('who').textContent=`Round ${S.round} · Player ${S.turn} of ${S.players}`;render()});
+$('changeN').addEventListener('click',()=>{$('players').value=S.players||8;S.players=0;$('err').textContent='';render();$('players').focus()});
+const clampN=v=>Math.max(2,Math.min(60,v|0));
+$('minus').addEventListener('click',()=>{$('players').value=clampN(+$('players').value-1)});
+$('plus').addEventListener('click',()=>{$('players').value=clampN(+$('players').value+1)});
+$('setup').addEventListener('submit',e=>{e.preventDefault();const n=+$('players').value;
+  if(!Number.isInteger(n)||n<2||n>60){$('err').textContent='Enter a number from 2 to 60.';return}
+  $('err').textContent='';
+  const fresh=!S.hist.length;S.players=n;
+  if(fresh){S.round=1;S.turn=1}
+  $('result').textContent='Ready when you are!';$('who').textContent='Your fate is wrapped…';
+  $('hint').textContent='Pass the phone to the next person after each spin.';render()});
+let resetArmed=false;
+$('reset').addEventListener('click',e=>{
+  if(!resetArmed){resetArmed=true;e.target.textContent='Tap again to confirm';setTimeout(()=>{resetArmed=false;e.target.textContent='New game'},3000);return}
+  resetArmed=false;e.target.textContent='New game';$('players').value=S.players||8;S.round=1;S.turn=1;S.hist=[];S.last='';S.players=0;
+  $('result').textContent='Ready when you are!';$('who').textContent='Your fate is wrapped…';render()});
+$('sound').addEventListener('click',()=>{S.sound=!S.sound;render()});
+$('opts').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;
+  S.off=S.off.filter(x=>x!==id);if(!e.target.checked)S.off.push(id);save()});
+$('opts').addEventListener('click',e=>{const d=e.target.dataset.del;if(!d)return;e.preventDefault();
+  const i=+d.slice(1);S.custom.splice(i,1);S.off=S.off.filter(x=>!x.startsWith('c'));render()});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newOpt').value.trim();if(!v)return;S.custom.push(v);$('newOpt').value='';render()});
+
+// snow
+const cv=$('snow'),cx=cv.getContext('2d');let flakes=[];
+function size(){cv.width=innerWidth;cv.height=innerHeight;flakes=Array.from({length:Math.min(140,innerWidth/8)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:1+Math.random()*3,s:.3+Math.random()*1,d:Math.random()*6}))}
+const snowRO=new ResizeObserver(size);snowRO.observe(document.body);
+function snow(){cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='rgba(255,255,255,.85)';
+  for(const f of flakes){f.y+=f.s;f.d+=.01;f.x+=Math.sin(f.d)*.4;if(f.y>cv.height){f.y=-5;f.x=Math.random()*cv.width}
+    cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill()}
+  requestAnimationFrame(snow)}
+
+function start(d){
+  let saved=d&&d.S;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem('we-spin')||'null')}catch(e){}}
+  if(saved)S={...S,...saved};
+  render();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)snow();
+}
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
